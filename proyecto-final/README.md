@@ -13,7 +13,8 @@ Cada cierto intervalo (una *ventana de tiempo*) calcula:
 
 - **Cantidad de comentarios** recibidos en la ventana.
 - **Hashtags más usados** (top 10) de la ventana.
-- **Tendencias**: los hashtags más usados en el último minuto (`TREND_SECONDS`).
+- **Tendencias**: los temas más mencionados en el último minuto (`TREND_SECONDS`): palabras clave
+  de los comentarios y #hashtags.
 - **Sentimiento promedio** (positivo / neutral / negativo), usando un modelo de IA
   de procesamiento de lenguaje natural
   (`cardiffnlp/twitter-xlm-roberta-base-sentiment`, de Hugging Face `transformers`).
@@ -49,7 +50,7 @@ a YouTube y se usa el modelo una sola vez por ventana.
 | `app/sentiment.py` | Análisis de sentimiento **por lote**, con **memoización**. Si el modelo no carga, avisa y usa un análisis léxico. |
 | `app/cache.py` | Cache **LRU** en O(1) (`OrderedDict`). |
 | `app/trends.py` | **Tendencias** con vencimiento por tiempo (TTL): `Counter` + `deque`. |
-| `app/aggregator.py` | Resumen de cada ventana y extracción de hashtags (`Counter`). |
+| `app/aggregator.py` | Resumen de cada ventana; extracción de hashtags y de palabras clave (tokenización y eliminación de palabras vacías, como en NLP). |
 | `app/main.py` | Servidor: arranca el pipeline, corre el modelo en otro hilo y reparte los resúmenes por WebSocket. |
 | `app/config.py` | Configuración, leída una sola vez desde el `.env`. |
 | `ui-mini/` | Dashboard (HTML + Chart.js): últimas 30 ventanas, tendencias, reconexión automática. |
@@ -60,11 +61,11 @@ a YouTube y se usa el modelo una sola vez por ventana.
 |---|---|
 | Concurrencia / paralelismo para procesar el stream | **Concurrencia** con `asyncio`: el productor corre como tarea aparte y sigue trayendo comentarios mientras se procesa la ventana anterior (`pipeline.py`). **Paralelismo**: el modelo corre en otro hilo con `asyncio.to_thread`; torch libera el GIL mientras calcula (`main.py`). |
 | Batching de mensajes en ventanas temporales | `time_windows` agrupa los comentarios en ventanas de `WINDOW_SECONDS` y emite aunque estén vacías (`pipeline.py`). El modelo analiza cada ventana como un lote (`sentiment.py`). |
-| Caching inteligente de tendencias recurrentes | `TrendingHashtags`: cada ventana suma sus hashtags y, pasado `TREND_SECONDS`, se descuenta sola; lo viejo se invalida automáticamente (`trends.py`). Además, `LRUCache` memoiza el sentimiento de textos repetidos (`cache.py`). |
+| Caching inteligente de tendencias recurrentes | `TrendingTopics`: cada ventana suma sus temas (palabras clave y hashtags) y, pasado `TREND_SECONDS`, se descuenta sola; lo viejo se invalida automáticamente (`trends.py`). Además, `LRUCache` memoiza el sentimiento de textos repetidos (`cache.py`). |
 | Generadores para recorrer el stream sin cargar todo | Las fuentes y las ventanas son generadores asíncronos (`sources.py`, `pipeline.py`). |
-| Conteo eficiente de hashtags | `collections.Counter` y `most_common` (`aggregator.py`, `trends.py`). |
+| Conteo eficiente de hashtags | `collections.Counter` y `most_common` (`aggregator.py`, `trends.py`). Como los comentarios reales de YouTube casi no usan hashtags, también se cuentan palabras clave. |
 | Profiling y refactorización | cProfile y benchmarks de antes y después (`backend/scripts/`, resultados en [docs/rendimiento.md](docs/rendimiento.md)). Código refactorizado en módulos con una sola responsabilidad, PEP 8 verificado con `flake8`. |
-| Testing para validar el análisis | 23 tests con pytest (93 % de cobertura): unitarios, integración de punta a punta, Hypothesis y doctest. |
+| Testing para validar el análisis | 26 tests con pytest (93 % de cobertura): unitarios, integración de punta a punta, Hypothesis y doctest. |
 | IA: análisis de sentimiento con ML/NLP | Modelo transformer multilingüe de Hugging Face (`sentiment.py`). |
 
 ## Decisiones de optimización
@@ -100,7 +101,7 @@ proyecto-final/
 │   │   ├── sentiment.py   # análisis de sentimiento por lote, con memoización
 │   │   ├── cache.py       # cache LRU
 │   │   ├── trends.py      # tendencias con vencimiento (TTL)
-│   │   ├── aggregator.py  # resumen de cada ventana y extracción de hashtags
+│   │   ├── aggregator.py  # resumen de cada ventana, hashtags y palabras clave
 │   │   └── tests/         # tests con pytest
 │   ├── scripts/           # benchmarks y profiling
 │   ├── requirements.txt
@@ -151,7 +152,7 @@ En Linux/Mac: `cp .env.example .env`.
 | `TARGET_ID` | — | ID del video (lo que sigue a `watch?v=` en la URL) o del canal |
 | `POLL_INTERVAL` | `5` | Segundos entre consultas a YouTube |
 | `WINDOW_SECONDS` | `10` | Duración de cada ventana de análisis, en segundos |
-| `TREND_SECONDS` | `60` | Las tendencias cuentan los hashtags de los últimos N segundos |
+| `TREND_SECONDS` | `60` | Las tendencias cuentan los temas de los últimos N segundos |
 | `MAX_QUEUE` | `5000` | Tamaño máximo de la cola interna |
 | `SENTIMENT_MODEL` | `cardiffnlp/twitter-xlm-roberta-base-sentiment` | Modelo de Hugging Face para el sentimiento |
 

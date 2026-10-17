@@ -17,7 +17,7 @@ from app.aggregator import summarize
 from app.config import settings
 from app.sentiment import SentimentAnalyzer, load_model
 from app.sources import fake_comment
-from app.trends import TrendingHashtags
+from app.trends import TrendingTopics
 
 
 def make_windows(count: int = 20, size: int = 50) -> list[list[dict]]:
@@ -33,7 +33,7 @@ def make_windows(count: int = 20, size: int = 50) -> list[list[dict]]:
 
 def process(analyzer: SentimentAnalyzer, windows: list[list[dict]]) -> None:
     """Lo mismo que hace el pipeline con cada ventana, pero sin esperas de red."""
-    trends = TrendingHashtags()
+    trends = TrendingTopics()
     for window in windows:
         scores = analyzer.analyze([comment["text"] for comment in window])
         for comment, sentiment in zip(window, scores):

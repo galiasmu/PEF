@@ -30,7 +30,7 @@ Qué mide cada fila:
    `SeenIds` (`set` + `deque`) recuerda solo los últimos 10.000: la memoria queda acotada aunque el
    servidor corra días.
 3. **Tendencias.** Recalcular desde cero recorre toda la historia en cada ventana (O(n) por ventana);
-   `TrendingHashtags` solo suma la ventana nueva y descuenta las vencidas. Con una hora de datos la
+   `TrendingTopics` solo suma la ventana nueva y descuenta las vencidas. Con una hora de datos la
    diferencia es chica (2x), pero la versión desde cero empeora cuanto más tiempo corre el servidor,
    y la incremental no.
 4. **Sentimiento por lote.** El modelo procesa los 64 textos juntos en lugar de llamarlo 64 veces.

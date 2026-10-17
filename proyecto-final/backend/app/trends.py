@@ -1,15 +1,16 @@
-"""Tendencias: hashtags más usados en los últimos ``seconds`` segundos.
+"""Tendencias: temas más mencionados en los últimos ``seconds`` segundos.
 
-Funciona como un cache de conteos con vencimiento por tiempo (TTL): cada
-ventana suma sus hashtags y, pasado ``seconds``, se descuenta sola. Así las
-tendencias muestran lo que se repite durante el último minuto (no solo en la
-ventana actual) y lo viejo se invalida automáticamente.
+Un "tema" es una palabra clave o un #hashtag. Funciona como un cache de
+conteos con vencimiento por tiempo (TTL): cada ventana suma sus temas y,
+pasado ``seconds``, se descuenta sola. Así las tendencias muestran lo que se
+repite durante el último minuto (no solo en la ventana actual) y lo viejo se
+invalida automáticamente.
 """
 from collections import Counter, deque
 
 
-class TrendingHashtags:
-    """Conteo de hashtags en una ventana deslizante de ``seconds`` segundos.
+class TrendingTopics:
+    """Conteo de temas en una ventana deslizante de ``seconds`` segundos.
 
     Como el tiempo siempre avanza, la ventana que vence primero es la que
     entró primero: alcanza con una deque (FIFO), no hace falta un heap.
@@ -28,10 +29,10 @@ class TrendingHashtags:
         while now - self._windows[0][0] > self.seconds:
             _, old = self._windows.popleft()
             self.totals.subtract(old)
-            for tag in old:
-                if self.totals[tag] <= 0:
-                    del self.totals[tag]
+            for topic in old:
+                if self.totals[topic] <= 0:
+                    del self.totals[topic]
 
     def top(self, k: int = 10) -> list[tuple[str, int]]:
-        """Los ``k`` hashtags más usados en los últimos ``seconds`` segundos."""
+        """Los ``k`` temas más mencionados en los últimos ``seconds`` segundos."""
         return self.totals.most_common(k)

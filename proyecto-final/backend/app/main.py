@@ -17,7 +17,7 @@ from .config import settings
 from .pipeline import produce, time_windows
 from .sentiment import SentimentAnalyzer, load_model
 from .sources import build_source
-from .trends import TrendingHashtags
+from .trends import TrendingTopics
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)s:     %(name)s - %(message)s")
 log = logging.getLogger(__name__)
@@ -53,7 +53,7 @@ async def run_pipeline(analyzer: SentimentAnalyzer) -> None:
     (``asyncio.to_thread``) para no frenar al resto.
     """
     queue = asyncio.Queue(maxsize=settings.max_queue)
-    trends = TrendingHashtags(settings.trend_seconds)
+    trends = TrendingTopics(settings.trend_seconds)
     async with aclosing(build_source()) as source:
         producer = asyncio.create_task(produce(source, queue), name="productor")
         producer.add_done_callback(log_task_error)

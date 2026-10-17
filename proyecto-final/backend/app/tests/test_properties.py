@@ -10,7 +10,7 @@ from hypothesis import given
 from hypothesis import strategies as st
 
 from app.cache import LRUCache
-from app.trends import TrendingHashtags
+from app.trends import TrendingTopics
 
 keys = st.sampled_from("abcdef")
 
@@ -35,7 +35,7 @@ windows = st.lists(st.tuples(st.dictionaries(keys, st.integers(1, 5)), st.intege
 
 @given(windows)
 def test_trends_match_naive_count(steps):
-    trends = TrendingHashtags(seconds=60)
+    trends = TrendingTopics(seconds=60)
     now, history = 0, []
     for counts, elapsed in steps:
         now += elapsed

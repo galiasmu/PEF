@@ -12,7 +12,7 @@ from app.cache import LRUCache
 from app.config import settings
 from app.sentiment import SentimentAnalyzer, load_model
 from app.sources import SeenIds, fake_comment
-from app.trends import TrendingHashtags
+from app.trends import TrendingTopics
 
 
 def milliseconds(func, *args) -> float:
@@ -93,7 +93,7 @@ def trends_from_scratch(windows: list[Counter]) -> None:
 
 
 def trends_incremental(windows: list[Counter]) -> None:
-    trends = TrendingHashtags(seconds=60)
+    trends = TrendingTopics(seconds=60)
     for i, counts in enumerate(windows):
         trends.add(counts, i * 10)  # solo suma la nueva y descuenta las vencidas
         trends.top(10)

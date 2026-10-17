@@ -45,7 +45,7 @@ function showSummary(summary) {
   pushPoint(countChart, label, [summary.total_comments]);
   pushPoint(sentimentChart, label, [s.positive, s.neutral, s.negative]);
 
-  trendChart.data.labels = summary.trending.map(([tag]) => '#' + tag);
+  trendChart.data.labels = summary.trending.map(([topic]) => topic);  // palabras y #hashtags
   trendChart.data.datasets[0].data = summary.trending.map(([, count]) => count);
   trendChart.update();
 
