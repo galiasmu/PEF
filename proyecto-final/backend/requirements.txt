@@ -1,0 +1,27 @@
+# Servidor web y WebSocket
+fastapi==0.115.5
+uvicorn[standard]==0.32.0
+
+# Cliente HTTP asíncrono (consultas a la API de YouTube)
+aiohttp==3.10.10
+
+# Configuración
+pydantic==2.9.2
+python-dotenv==1.0.1
+
+# IA: modelo de análisis de sentimiento
+transformers==4.45.2
+torch>=2.3.0
+sentencepiece==0.2.2  # el tokenizador del modelo las necesita
+protobuf==7.36.2
+
+# Testing y estilo (PEP 8)
+pytest==9.1.1
+pytest-asyncio==1.4.0
+pytest-cov==7.1.0     # cobertura de los tests
+hypothesis==6.169.0   # tests basados en propiedades
+httpx==0.28.1         # lo usa el TestClient de FastAPI
+flake8==7.4.1
+
+# Profiling
+snakeviz==2.2.2       # visualiza los perfiles de cProfile

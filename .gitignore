@@ -2,3 +2,13 @@
 ./archivo_grande.txt
 *.prof
 *.out
+
+# Proyecto final
+.env
+.venv/
+__pycache__/
+.pytest_cache/
+.hypothesis/
+.coverage
+htmlcov/
+*.code-workspace
