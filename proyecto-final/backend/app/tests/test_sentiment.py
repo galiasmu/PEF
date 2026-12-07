@@ -12,6 +12,7 @@ def test_lexicon_scores():
     assert lexicon_scores("me encanta, excelente")["positive"] == 1.0
     assert lexicon_scores("horrible")["negative"] == 1.0
     assert lexicon_scores("hola")["neutral"] == 1.0
+    assert lexicon_scores("gran episodio")["neutral"] == 1.0   # "episodio" no es "odio"
 
 
 def test_analyzer_memoizes_repeated_texts():

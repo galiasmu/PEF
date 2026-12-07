@@ -88,6 +88,7 @@ app = FastAPI(lifespan=lifespan)
 
 @app.get("/health")
 def health() -> dict:
+    """Estado del servidor: fuente de datos y cantidad de clientes conectados."""
     return {"status": "ok", "source": settings.source, "clients": len(clients)}
 
 

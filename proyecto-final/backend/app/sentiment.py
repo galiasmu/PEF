@@ -7,6 +7,7 @@
 - Si el modelo no se puede cargar, se avisa y se usa un análisis léxico simple.
 """
 import logging
+import re
 import threading
 from collections.abc import Callable
 
@@ -19,9 +20,9 @@ Scores = dict[str, float]  # {"positive": p, "neutral": n, "negative": g}
 # Algunos modelos devuelven "LABEL_0/1/2" en lugar del nombre de la clase.
 LABEL_ALIASES = {"label_0": "negative", "label_1": "neutral", "label_2": "positive"}
 
-POSITIVE_WORDS = {"genial", "buena", "excelente", "increible", "bien", "me encanta", "gracias",
-                  "love", "cool"}
-NEGATIVE_WORDS = {"malo", "horrible", "odio", "asco", "feo", "wtf"}
+POSITIVE_WORDS = {"genial", "buena", "bueno", "excelente", "increible", "increíble", "bien",
+                  "encanta", "gracias", "love", "cool"}
+NEGATIVE_WORDS = {"malo", "mala", "horrible", "odio", "asco", "feo", "wtf"}
 
 
 def to_scores(result: list[dict]) -> Scores:
@@ -34,10 +35,14 @@ def to_scores(result: list[dict]) -> Scores:
 
 
 def lexicon_scores(text: str) -> Scores:
-    """Respaldo sin IA: cuenta palabras positivas y negativas conocidas."""
-    t = text.lower()
-    pos = sum(word in t for word in POSITIVE_WORDS)
-    neg = sum(word in t for word in NEGATIVE_WORDS)
+    """Respaldo sin IA: cuenta palabras positivas y negativas conocidas.
+
+    Compara palabras enteras (intersección de conjuntos), no pedazos de texto:
+    así "episodio" no cuenta como "odio".
+    """
+    words = set(re.findall(r"\w+", text.lower()))
+    pos = len(words & POSITIVE_WORDS)
+    neg = len(words & NEGATIVE_WORDS)
     if pos + neg == 0:
         return {"positive": 0.0, "neutral": 1.0, "negative": 0.0}
     return {"positive": pos / (pos + neg), "neutral": 0.0, "negative": neg / (pos + neg)}
