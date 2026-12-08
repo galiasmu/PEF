@@ -19,7 +19,8 @@ Cada cierto intervalo (una *ventana de tiempo*) calcula:
   de procesamiento de lenguaje natural
   (`cardiffnlp/twitter-xlm-roberta-base-sentiment`, de Hugging Face `transformers`).
 
-Los resultados se muestran en vivo en un **dashboard web**.
+Los resultados se muestran en vivo en un **dashboard web**. Desde el dashboard se puede **pegar el
+link de cualquier video** y el análisis pasa a ese video, sin reiniciar el servidor.
 
 ## Arquitectura
 
@@ -43,17 +44,21 @@ El pipeline arranca **una sola vez**, junto con el servidor, y reparte (*broadca
 todos los clientes conectados: no importa cuántas pestañas del dashboard estén abiertas, se consulta
 a YouTube y se usa el modelo una sola vez por ventana.
 
+El WebSocket funciona en las dos direcciones: por él, el dashboard también puede pedir otro video.
+El servidor cancela el pipeline actual, arranca uno nuevo con ese video y se lo avisa a todas las
+pestañas.
+
 | Módulo | Responsabilidad |
 |---|---|
-| `app/sources.py` | Fuentes de datos: YouTube (`aiohttp`) y simulada. Son **generadores asíncronos** que entregan un lote de comentarios nuevos por consulta. |
+| `app/sources.py` | Fuentes de datos: YouTube (`aiohttp`) y simulada. Son **generadores asíncronos** que entregan un lote de comentarios nuevos por consulta. También saca el ID del video de un link de YouTube. |
 | `app/pipeline.py` | **Productor** que pone los comentarios en una **cola acotada** y **ventanas de tiempo** que los agrupan. |
 | `app/sentiment.py` | Análisis de sentimiento **por lote**, con **memoización**. Si el modelo no carga, avisa y usa un análisis léxico. |
 | `app/cache.py` | Cache **LRU** en O(1) (`OrderedDict`). |
 | `app/trends.py` | **Tendencias** con vencimiento por tiempo (TTL): `Counter` + `deque`. |
 | `app/aggregator.py` | Resumen de cada ventana; extracción de hashtags y de palabras clave (tokenización y eliminación de palabras vacías, como en NLP). |
-| `app/main.py` | Servidor: arranca el pipeline, corre el modelo en otro hilo y reparte los resúmenes por WebSocket. |
+| `app/main.py` | Servidor: arranca el pipeline, corre el modelo en otro hilo, reparte los resúmenes por WebSocket y cambia de video cuando lo pide el dashboard. |
 | `app/config.py` | Configuración, leída una sola vez desde el `.env`. |
-| `ui-mini/` | Dashboard (HTML + Chart.js): últimas 30 ventanas, tendencias, reconexión automática. |
+| `ui-mini/` | Dashboard (HTML + Chart.js): buscador de videos, últimas 30 ventanas, tendencias, reconexión automática. |
 
 ## Requisitos de la consigna y dónde están
 
@@ -65,7 +70,7 @@ a YouTube y se usa el modelo una sola vez por ventana.
 | Generadores para recorrer el stream sin cargar todo | Las fuentes y las ventanas son generadores asíncronos (`sources.py`, `pipeline.py`). |
 | Conteo eficiente de hashtags | `collections.Counter` y `most_common` (`aggregator.py`, `trends.py`). Como los comentarios reales de YouTube casi no usan hashtags, también se cuentan palabras clave. |
 | Profiling y refactorización | cProfile y benchmarks de antes y después (`backend/scripts/`, resultados en [docs/rendimiento.md](docs/rendimiento.md)). Código refactorizado en módulos con una sola responsabilidad, PEP 8 verificado con `flake8`. |
-| Testing para validar el análisis | 26 tests con pytest (93 % de cobertura): unitarios, integración de punta a punta, Hypothesis y doctest. |
+| Testing para validar el análisis | 40 tests con pytest (95 % de cobertura): unitarios, integración de punta a punta, Hypothesis y doctest. |
 | IA: análisis de sentimiento con ML/NLP | Modelo transformer multilingüe de Hugging Face (`sentiment.py`). |
 
 ## Decisiones de optimización
@@ -149,7 +154,7 @@ En Linux/Mac: `cp .env.example .env`.
 | `SOURCE` | `youtube` | `youtube` (comentarios reales) o `simulated` (comentarios falsos, sin API key) |
 | `YOUTUBE_API_KEY` | — | Clave de la API de YouTube (obligatoria con `SOURCE=youtube`) |
 | `TARGET_TYPE` | `video` | `video` o `channel` |
-| `TARGET_ID` | — | ID del video (lo que sigue a `watch?v=` en la URL) o del canal |
+| `TARGET_ID` | — | ID del video con el que arranca (lo que sigue a `watch?v=` en la URL) o del canal. Después se puede cambiar desde el dashboard |
 | `POLL_INTERVAL` | `5` | Segundos entre consultas a YouTube |
 | `WINDOW_SECONDS` | `10` | Duración de cada ventana de análisis, en segundos |
 | `TREND_SECONDS` | `60` | Las tendencias cuentan los temas de los últimos N segundos |
@@ -165,7 +170,7 @@ muchas horas conviene usar `POLL_INTERVAL=10`.
 Desde `backend/`:
 
 ```bash
-python -m uvicorn app.main:app --reload --port 8000
+python -m uvicorn app.main:app --port 8000
 ```
 
 La primera vez se descarga el modelo de sentimiento (~1 GB, queda guardado en la caché de Hugging
@@ -179,7 +184,13 @@ cd proyecto-final/ui-mini
 python -m http.server 8080
 ```
 
-El primer resumen aparece cuando se cierra la primera ventana (`WINDOW_SECONDS`). Otros endpoints:
+El primer resumen aparece cuando se cierra la primera ventana (`WINDOW_SECONDS`).
+
+Para analizar otro video, pegar su link en el buscador del dashboard y apretar **Analizar**. Sirven
+los links `youtube.com/watch?v=...`, `youtu.be/...` (el del botón "Compartir") y
+`youtube.com/shorts/...`. Con `SOURCE=simulated` no se pueden elegir videos.
+
+Otros endpoints:
 `http://127.0.0.1:8000/health` (estado y cantidad de clientes conectados) y
 `http://127.0.0.1:8000/docs` (documentación automática de FastAPI).
 
@@ -195,7 +206,8 @@ Se usan varias herramientas de testing:
 
 - **pytest**: tests unitarios de cada módulo (`app/tests/`).
 - **Test de integración** (`test_main.py`): levanta el servidor con la fuente simulada y se conecta por
-  WebSocket, de punta a punta. Un servidor falso imita a la API de YouTube (`test_sources.py`).
+  WebSocket, de punta a punta; también prueba el cambio de video desde el dashboard. Un servidor
+  falso imita a la API de YouTube (`test_sources.py`).
 - **Hypothesis** (`test_properties.py`): genera cientos de casos al azar y compara el cache LRU y las
   tendencias contra una versión ingenua, fácil de verificar a mano.
 - **doctest**: los ejemplos de los docstrings (`>>>`) también se ejecutan como tests.
