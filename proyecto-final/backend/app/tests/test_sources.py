@@ -1,10 +1,35 @@
+import pytest
 from aiohttp import web
 from aiohttp.test_utils import TestServer
 
 from app import sources
-from app.sources import SeenIds, parse_comment, simulated_comments, youtube_comments
+from app.sources import (SeenIds, parse_comment, simulated_comments, video_id_from_url,
+                         youtube_comments)
 
 API_ITEM = {"id": "c1", "snippet": {"topLevelComment": {"snippet": {"textOriginal": "hola #ia"}}}}
+
+
+@pytest.mark.parametrize("link", [
+    "https://www.youtube.com/watch?v=Zd7caYEqOBE",
+    "https://m.youtube.com/watch?feature=share&v=Zd7caYEqOBE",  # celular, "v" no va primero
+    "https://youtu.be/Zd7caYEqOBE?si=abc123",                   # botón "Compartir"
+    "https://www.youtube.com/shorts/Zd7caYEqOBE",
+    "  https://www.youtube.com/watch?v=Zd7caYEqOBE  ",           # con espacios al pegar
+])
+def test_video_id_from_valid_links(link):
+    assert video_id_from_url(link) == "Zd7caYEqOBE"
+
+
+@pytest.mark.parametrize("link", [
+    "",
+    "hola",
+    "https://www.google.com/watch?v=Zd7caYEqOBE",               # no es YouTube
+    "https://www.youtube.com/@BaityLive",                       # un canal, no un video
+    "https://www.youtube.com/watch?v=corto",                    # el ID no tiene 11 caracteres
+    "https://www.youtube.com/shorts/",
+])
+def test_video_id_from_invalid_links(link):
+    assert video_id_from_url(link) is None
 
 
 def test_seen_ids_dedupe():

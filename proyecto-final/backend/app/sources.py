@@ -6,13 +6,16 @@ partes, sin cargarlo entero en memoria y sin bloquear el event loop.
 
 - youtube_comments: comentarios reales de la YouTube Data API v3.
 - simulated_comments: comentarios falsos, para probar sin API key.
+- video_id_from_url: saca el ID del video de un link de YouTube.
 """
 import asyncio
 import itertools
 import logging
 import random
+import re
 from collections import deque
 from collections.abc import AsyncIterator
+from urllib.parse import parse_qs, urlparse
 
 import aiohttp
 
@@ -21,6 +24,33 @@ from .config import settings
 log = logging.getLogger(__name__)
 
 API_URL = "https://www.googleapis.com/youtube/v3/commentThreads"
+VIDEO_ID_RE = re.compile(r"[\w-]{11}")  # un ID de video: 11 letras, números, "-" o "_"
+
+
+def video_id_from_url(link: str) -> str | None:
+    """Saca el ID del video de un link de YouTube; si no es un link de video, devuelve None.
+
+    >>> video_id_from_url("https://www.youtube.com/watch?v=Zd7caYEqOBE&t=30s")
+    'Zd7caYEqOBE'
+    >>> video_id_from_url("https://youtu.be/Zd7caYEqOBE?si=abc")
+    'Zd7caYEqOBE'
+    >>> video_id_from_url("https://www.youtube.com/shorts/Zd7caYEqOBE")
+    'Zd7caYEqOBE'
+    >>> print(video_id_from_url("https://www.google.com"))
+    None
+    """
+    url = urlparse(link.strip())
+    host = url.netloc.removeprefix("www.").removeprefix("m.")
+    path = url.path.strip("/").split("/")  # "/shorts/ID" -> ["shorts", "ID"]
+    if host == "youtu.be":
+        candidate = path[0]
+    elif host == "youtube.com" and path[0] == "watch":
+        candidate = parse_qs(url.query).get("v", [""])[0]
+    elif host == "youtube.com" and path[0] == "shorts" and len(path) > 1:
+        candidate = path[1]
+    else:
+        return None
+    return candidate if VIDEO_ID_RE.fullmatch(candidate) else None
 
 
 class SeenIds:
