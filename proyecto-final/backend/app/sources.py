@@ -151,9 +151,9 @@ async def simulated_comments(max_per_batch: int = 20, interval: float = 1.0,
         await asyncio.sleep(interval)
 
 
-def build_source() -> AsyncIterator[list[dict]]:
-    """Devuelve la fuente elegida en la configuración (``SOURCE``)."""
+def build_source(target_type: str, target_id: str) -> AsyncIterator[list[dict]]:
+    """Devuelve la fuente elegida en la configuración (``SOURCE``) para ese video o canal."""
     if settings.source == "simulated":
         return simulated_comments(interval=settings.poll_interval_seconds)
-    return youtube_comments(settings.youtube_api_key, settings.target_type,
-                            settings.target_id, settings.poll_interval_seconds)
+    return youtube_comments(settings.youtube_api_key, target_type, target_id,
+                            settings.poll_interval_seconds)
