@@ -14,10 +14,24 @@
     .row{display:flex;gap:16px;flex-wrap:wrap}
     .col{flex:1 1 320px}
     canvas{background:#0e1625;border-radius:8px;padding:8px}
+    a{color:#58a6ff}
+    #search{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+    #search input{flex:1 1 320px;padding:10px;border-radius:8px;border:1px solid #243044;background:#0e1625;color:#e6edf3}
+    #search button{padding:10px 16px;border:0;border-radius:8px;background:#238636;color:#fff;cursor:pointer}
+    #target,#error{flex-basis:100%;margin:0;font-size:13px}
+    #target{color:#8b949e}
+    #error{color:#f85149}
+    #target:empty,#error:empty{display:none}
   </style>
 </head>
 <body>
   <h1>YouTube Analytics <span id="status">Conectando...</span></h1>
+  <form id="search" class="card">
+    <input id="link" placeholder="Pegá el link de un video de YouTube" autocomplete="off" required />
+    <button type="submit">Analizar</button>
+    <p id="target"></p>
+    <p id="error"></p>
+  </form>
   <div class="row">
     <div class="col card">
       <h3>Comentarios por ventana</h3>

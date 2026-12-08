@@ -1,6 +1,8 @@
 // Dashboard: recibe un resumen por ventana desde el backend (WebSocket) y lo grafica.
+// Por el mismo WebSocket le manda al backend el link del video que se quiere analizar.
 const WS_URL = 'ws://127.0.0.1:8000/ws/metrics';
 const MAX_POINTS = 30;  // solo se muestran las últimas 30 ventanas: la memoria no crece sin límite
+let ws;  // conexión actual con el backend
 
 // Colores legibles sobre fondo oscuro
 Chart.defaults.color = '#c9d1d9';
@@ -57,14 +59,60 @@ function showSummary(summary) {
   document.getElementById('chips').replaceChildren(...chips);
 }
 
+// Vacía los gráficos: se usa al cambiar de video, para no mezclar los datos del anterior.
+function clearCharts() {
+  for (const chart of [countChart, sentimentChart, trendChart]) {
+    chart.data.labels = [];
+    chart.data.datasets.forEach((dataset) => { dataset.data = []; });
+    chart.update();
+  }
+  document.getElementById('chips').replaceChildren();
+}
+
+function showError(text) {
+  document.getElementById('error').textContent = text;
+}
+
+// Muestra qué video (o canal) se está analizando, con un link para abrirlo.
+function showTarget(target) {
+  const url = target.type === 'channel'
+    ? `https://www.youtube.com/channel/${target.id}`
+    : `https://www.youtube.com/watch?v=${target.id}`;
+  const link = document.createElement('a');
+  link.href = url;
+  link.textContent = url;
+  link.target = '_blank';
+  document.getElementById('target').replaceChildren('Analizando: ', link);
+  showError('');
+  clearCharts();
+}
+
+// Buscador: manda el link al backend, que reinicia el análisis con ese video.
+document.getElementById('search').addEventListener('submit', (event) => {
+  event.preventDefault();  // que el formulario no recargue la página
+  if (ws.readyState === WebSocket.OPEN) {
+    ws.send(document.getElementById('link').value);
+  } else {
+    showError('Sin conexión con el servidor');
+  }
+});
+
 function connect() {
   const status = document.getElementById('status');
-  const ws = new WebSocket(WS_URL);
+  ws = new WebSocket(WS_URL);
   // El primer resumen llega recién cuando se cierra la primera ventana (WINDOW_SECONDS).
   ws.onopen = () => { status.textContent = 'Conectado, esperando la primera ventana...'; };
   ws.onmessage = (event) => {
-    status.textContent = 'Conectado';
-    showSummary(JSON.parse(event.data));
+    const message = JSON.parse(event.data);
+    if (message.error) {
+      showError(message.error);
+    } else if (message.target) {
+      showTarget(message.target);
+      status.textContent = 'Conectado, esperando la primera ventana...';
+    } else {
+      status.textContent = 'Conectado';
+      showSummary(message);
+    }
   };
   ws.onclose = () => {
     status.textContent = 'Sin conexión, reintentando...';
